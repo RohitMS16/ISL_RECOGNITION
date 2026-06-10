@@ -1,0 +1,317 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ISL Sign Recognition</title>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+
+        body {
+            background: #1a1a2e;
+            font-family: 'Comic Sans MS', cursive;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            min-height: 100vh;
+            padding: 20px;
+        }
+
+        h1 {
+            color: #FFD700;
+            font-size: 2.5rem;
+            margin-bottom: 20px;
+            text-shadow: 2px 2px 8px rgba(255,215,0,0.5);
+        }
+
+        .container {
+            display: flex;
+            gap: 30px;
+            align-items: flex-start;
+            justify-content: center;
+            flex-wrap: wrap;
+        }
+
+        .webcam-box {
+            border: 4px solid #FFD700;
+            border-radius: 20px;
+            overflow: hidden;
+        }
+
+        .webcam-box img {
+            width: 480px;
+            height: 360px;
+            display: block;
+        }
+
+        .right-panel {
+            display: flex;
+            flex-direction: column;
+            gap: 20px;
+            width: 320px;
+        }
+
+        .result-box {
+            background: #16213e;
+            border: 4px solid #FFD700;
+            border-radius: 20px;
+            padding: 20px;
+            text-align: center;
+        }
+
+        .result-box h2 {
+            color: #ffffff;
+            font-size: 1.2rem;
+            margin-bottom: 10px;
+        }
+
+        .letter-display {
+            font-size: 8rem;
+            font-weight: bold;
+            color: #FFD700;
+            min-height: 130px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .bounce {
+            animation: bounce 0.4s ease;
+        }
+
+        @keyframes bounce {
+            0%   { transform: scale(0.3); opacity: 0; }
+            60%  { transform: scale(1.2); }
+            100% { transform: scale(1);   opacity: 1; }
+        }
+
+        .confidence-bar {
+            background: #0f3460;
+            border-radius: 10px;
+            height: 20px;
+            margin-top: 10px;
+            overflow: hidden;
+        }
+
+        .confidence-fill {
+            height: 100%;
+            background: linear-gradient(90deg, #FFD700, #FF6B6B);
+            border-radius: 10px;
+            transition: width 0.3s ease;
+            width: 0%;
+        }
+
+        .confidence-text {
+            color: #aaa;
+            font-size: 0.9rem;
+            margin-top: 8px;
+        }
+
+        .status {
+            color: #aaa;
+            font-size: 0.85rem;
+            margin-top: 8px;
+        }
+
+        /* Word Builder */
+        .word-box {
+            background: #16213e;
+            border: 4px solid #00D4FF;
+            border-radius: 20px;
+            padding: 20px;
+            text-align: center;
+        }
+
+        .word-box h2 {
+            color: #00D4FF;
+            font-size: 1.2rem;
+            margin-bottom: 10px;
+        }
+
+        .word-display {
+            font-size: 2.5rem;
+            font-weight: bold;
+            color: #ffffff;
+            min-height: 60px;
+            letter-spacing: 8px;
+            word-break: break-all;
+        }
+
+        .word-buttons {
+            display: flex;
+            gap: 10px;
+            justify-content: center;
+            margin-top: 12px;
+        }
+
+        .btn {
+            padding: 8px 16px;
+            border: none;
+            border-radius: 10px;
+            font-family: 'Comic Sans MS', cursive;
+            font-size: 0.9rem;
+            cursor: pointer;
+            font-weight: bold;
+        }
+
+        .btn-red   { background: #FF6B6B; color: white; }
+        .btn-green { background: #51CF66; color: white; }
+        .btn-blue  { background: #00D4FF; color: #1a1a2e; }
+
+        .btn:hover { opacity: 0.85; transform: scale(1.05); }
+
+        /* Confetti */
+        .confetti-container {
+            position: fixed;
+            top: 0; left: 0;
+            width: 100%; height: 100%;
+            pointer-events: none;
+            z-index: 999;
+        }
+
+        .confetti-piece {
+            position: absolute;
+            width: 10px; height: 10px;
+            border-radius: 2px;
+            animation: fall 1.5s ease-out forwards;
+        }
+
+        @keyframes fall {
+            0%   { transform: translateY(-20px) rotate(0deg);   opacity: 1; }
+            100% { transform: translateY(100vh) rotate(720deg); opacity: 0; }
+        }
+    </style>
+</head>
+<body>
+    <h1>🤟 ISL Sign Recognition</h1>
+
+    <div class="container">
+        <div class="webcam-box">
+            <img src="/video_feed" alt="Webcam Feed">
+        </div>
+
+        <div class="right-panel">
+            <!-- Detection Box -->
+            <div class="result-box">
+                <h2>Detected Sign</h2>
+                <div class="letter-display" id="letter">?</div>
+                <div class="confidence-bar">
+                    <div class="confidence-fill" id="conf-fill"></div>
+                </div>
+                <div class="confidence-text" id="conf-text">Confidence: --</div>
+                <div class="status" id="status">Show your hand to the camera</div>
+            </div>
+
+            <!-- Word Builder Box -->
+            <div class="word-box">
+                <h2>📝 Word Builder</h2>
+                <div class="word-display" id="word-display">_</div>
+                <div class="word-buttons">
+                    <button class="btn btn-green" onclick="addLetter()">➕ Add</button>
+                    <button class="btn btn-red"   onclick="deleteLetter()">⬅ Del</button>
+                    <button class="btn btn-blue"  onclick="clearWord()">🗑 Clear</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="confetti-container" id="confetti"></div>
+
+    <script>
+        let lastLetter = '';
+        let currentLetter = '';
+        let word = [];
+        const colors = ['#FFD700','#FF6B6B','#51CF66','#00D4FF','#FF8CC8','#FFA94D'];
+
+        // Text to Speech
+        function speak(text) {
+            const utter = new SpeechSynthesisUtterance(text);
+            utter.rate = 0.9;
+            utter.pitch = 1.2;
+            window.speechSynthesis.speak(utter);
+        }
+
+        // Confetti burst
+        function launchConfetti() {
+            const container = document.getElementById('confetti');
+            container.innerHTML = '';
+            for (let i = 0; i < 60; i++) {
+                const piece = document.createElement('div');
+                piece.classList.add('confetti-piece');
+                piece.style.left = Math.random() * 100 + 'vw';
+                piece.style.background = colors[Math.floor(Math.random() * colors.length)];
+                piece.style.animationDelay = Math.random() * 0.5 + 's';
+                piece.style.animationDuration = (1 + Math.random()) + 's';
+                container.appendChild(piece);
+            }
+            setTimeout(() => container.innerHTML = '', 2500);
+        }
+
+        // Word builder functions
+        function addLetter() {
+            if (currentLetter && currentLetter !== '?') {
+                word.push(currentLetter);
+                updateWordDisplay();
+                speak(currentLetter);
+                if (word.length >= 3) launchConfetti();
+            }
+        }
+
+        function deleteLetter() {
+            word.pop();
+            updateWordDisplay();
+        }
+
+        function clearWord() {
+            word = [];
+            updateWordDisplay();
+        }
+
+        function updateWordDisplay() {
+            const display = document.getElementById('word-display');
+            display.textContent = word.length > 0 ? word.join('') : '_';
+        }
+
+        // Fetch prediction every 300ms
+        function fetchPrediction() {
+            fetch('/prediction')
+                .then(res => res.json())
+                .then(data => {
+                    const letterEl  = document.getElementById('letter');
+                    const confFill  = document.getElementById('conf-fill');
+                    const confText  = document.getElementById('conf-text');
+                    const status    = document.getElementById('status');
+
+                    if (data.letter && data.letter !== '') {
+                        currentLetter = data.letter;
+
+                        if (data.letter !== lastLetter) {
+                            // New letter — animate + speak
+                            letterEl.classList.remove('bounce');
+                            void letterEl.offsetWidth;
+                            letterEl.classList.add('bounce');
+                            letterEl.style.color = colors[Math.floor(Math.random() * colors.length)];
+                            speak(data.letter);
+                            lastLetter = data.letter;
+                        }
+
+                        letterEl.textContent = data.letter;
+                        confFill.style.width  = (data.confidence * 100) + '%';
+                        confText.textContent  = 'Confidence: ' + (data.confidence * 100).toFixed(0) + '%';
+                        status.textContent    = '✅ Sign detected!';
+                    } else {
+                        currentLetter = '';
+                        letterEl.textContent  = '?';
+                        letterEl.style.color  = '#FFD700';
+                        confFill.style.width  = '0%';
+                        confText.textContent  = 'Confidence: --';
+                        status.textContent    = 'Show your hand to the camera';
+                        lastLetter = '';
+                    }
+                });
+        }
+
+        setInterval(fetchPrediction, 300);
+    </script>
+</body>
+</html>

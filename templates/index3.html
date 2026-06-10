@@ -1,0 +1,635 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ISL Sign Recognition</title>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+
+        body {
+            background: #1a1a2e;
+            font-family: 'Comic Sans MS', cursive;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            min-height: 100vh;
+            padding: 20px;
+        }
+
+        h1 {
+            color: #FFD700;
+            font-size: 2.5rem;
+            margin-bottom: 20px;
+            text-shadow: 2px 2px 8px rgba(255,215,0,0.5);
+        }
+
+        .container {
+            display: flex;
+            gap: 30px;
+            align-items: flex-start;
+            justify-content: center;
+            flex-wrap: wrap;
+        }
+
+        .webcam-box {
+            border: 4px solid #FFD700;
+            border-radius: 20px;
+            overflow: hidden;
+        }
+
+        .webcam-box img {
+            width: 480px;
+            height: 360px;
+            display: block;
+        }
+
+        .right-panel {
+            display: flex;
+            flex-direction: column;
+            gap: 20px;
+            width: 320px;
+        }
+
+        .result-box {
+            background: #16213e;
+            border: 4px solid #FFD700;
+            border-radius: 20px;
+            padding: 20px;
+            text-align: center;
+        }
+
+        .result-box h2 { color: #ffffff; font-size: 1.2rem; margin-bottom: 10px; }
+
+        .letter-display {
+            font-size: 8rem;
+            font-weight: bold;
+            color: #FFD700;
+            min-height: 130px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .bounce { animation: bounce 0.4s ease; }
+
+        @keyframes bounce {
+            0%   { transform: scale(0.3); opacity: 0; }
+            60%  { transform: scale(1.2); }
+            100% { transform: scale(1);   opacity: 1; }
+        }
+
+        .confidence-bar {
+            background: #0f3460;
+            border-radius: 10px;
+            height: 20px;
+            margin-top: 10px;
+            overflow: hidden;
+        }
+
+        .confidence-fill {
+            height: 100%;
+            background: linear-gradient(90deg, #FFD700, #FF6B6B);
+            border-radius: 10px;
+            transition: width 0.3s ease;
+            width: 0%;
+        }
+
+        .confidence-text { color: #aaa; font-size: 0.9rem; margin-top: 8px; }
+        .status { color: #aaa; font-size: 0.85rem; margin-top: 8px; }
+
+        .word-box {
+            background: #16213e;
+            border: 4px solid #00D4FF;
+            border-radius: 20px;
+            padding: 20px;
+            text-align: center;
+        }
+
+        .word-box h2 { color: #00D4FF; font-size: 1.2rem; margin-bottom: 10px; }
+
+        .word-display {
+            font-size: 2.5rem;
+            font-weight: bold;
+            color: #ffffff;
+            min-height: 60px;
+            letter-spacing: 8px;
+            word-break: break-all;
+        }
+
+        .word-buttons {
+            display: flex;
+            gap: 10px;
+            justify-content: center;
+            margin-top: 12px;
+        }
+
+        .btn {
+            padding: 8px 16px;
+            border: none;
+            border-radius: 10px;
+            font-family: 'Comic Sans MS', cursive;
+            font-size: 0.9rem;
+            cursor: pointer;
+            font-weight: bold;
+        }
+
+        .btn-red   { background: #FF6B6B; color: white; }
+        .btn-green { background: #51CF66; color: white; }
+        .btn-blue  { background: #00D4FF; color: #1a1a2e; }
+        .btn:hover { opacity: 0.85; transform: scale(1.05); }
+
+        /* Old per-letter confetti */
+        .confetti-container {
+            position: fixed;
+            top: 0; left: 0;
+            width: 100%; height: 100%;
+            pointer-events: none;
+            z-index: 999;
+        }
+
+        .confetti-piece {
+            position: absolute;
+            width: 10px; height: 10px;
+            border-radius: 2px;
+            animation: fall 1.5s ease-out forwards;
+        }
+
+        @keyframes fall {
+            0%   { transform: translateY(-20px) rotate(0deg);   opacity: 1; }
+            100% { transform: translateY(100vh) rotate(720deg); opacity: 0; }
+        }
+
+        /* ══ CELEBRATION OVERLAY ══ */
+        #celebration-overlay {
+            display: none;
+            position: fixed;
+            inset: 0;
+            background: rgba(10, 10, 30, 0.82);
+            backdrop-filter: blur(6px);
+            z-index: 2000;
+            align-items: center;
+            justify-content: center;
+            flex-direction: column;
+        }
+
+        #celebration-overlay.active {
+            display: flex;
+            animation: overlayIn 0.4s ease;
+        }
+
+        @keyframes overlayIn {
+            from { opacity: 0; }
+            to   { opacity: 1; }
+        }
+
+        .celebration-card {
+            background: linear-gradient(145deg, #16213e, #0f3460);
+            border: 4px solid #FFD700;
+            border-radius: 32px;
+            padding: 40px 50px;
+            text-align: center;
+            box-shadow: 0 0 60px rgba(255,215,0,0.4), 0 0 120px rgba(255,107,107,0.2);
+            animation: cardPop 0.5s cubic-bezier(0.34, 1.56, 0.64, 1);
+            position: relative;
+            z-index: 2001;
+            max-width: 480px;
+            width: 90%;
+        }
+
+        @keyframes cardPop {
+            from { transform: scale(0.4) rotate(-8deg); opacity: 0; }
+            to   { transform: scale(1) rotate(0deg);    opacity: 1; }
+        }
+
+        /* Animated mascot */
+        .mascot {
+            width: 100px;
+            height: 100px;
+            margin: 0 auto 16px;
+            position: relative;
+            animation: mascotBounce 0.6s ease infinite alternate;
+        }
+
+        @keyframes mascotBounce {
+            from { transform: translateY(0px) rotate(-5deg); }
+            to   { transform: translateY(-14px) rotate(5deg); }
+        }
+
+        .mascot-body {
+            width: 60px;
+            height: 55px;
+            background: linear-gradient(160deg, #FFD700, #FFA94D);
+            border-radius: 50% 50% 45% 45%;
+            position: absolute;
+            bottom: 0; left: 20px;
+            box-shadow: 0 4px 16px rgba(255,215,0,0.5);
+        }
+
+        .mascot-head {
+            width: 54px;
+            height: 54px;
+            background: linear-gradient(160deg, #FFE873, #FFD700);
+            border-radius: 50%;
+            position: absolute;
+            top: 0; left: 23px;
+            box-shadow: 0 0 20px rgba(255,215,0,0.6);
+        }
+
+        .mascot-eye {
+            width: 10px;
+            height: 10px;
+            background: #1a1a2e;
+            border-radius: 50%;
+            position: absolute;
+            top: 18px;
+            animation: blink 2.5s infinite;
+        }
+        .mascot-eye.left  { left: 12px; }
+        .mascot-eye.right { right: 12px; }
+
+        @keyframes blink {
+            0%, 90%, 100% { transform: scaleY(1); }
+            95%            { transform: scaleY(0.1); }
+        }
+
+        .mascot-mouth {
+            width: 26px;
+            height: 13px;
+            border: 3px solid #1a1a2e;
+            border-top: none;
+            border-radius: 0 0 20px 20px;
+            position: absolute;
+            bottom: 10px;
+            left: 50%;
+            transform: translateX(-50%);
+        }
+
+        .mascot-arm {
+            width: 18px;
+            height: 8px;
+            background: #FFD700;
+            border-radius: 10px;
+            position: absolute;
+            bottom: 20px;
+        }
+        .mascot-arm.left {
+            left: 4px;
+            transform-origin: right center;
+            animation: waveLeft 0.5s ease infinite alternate;
+        }
+        .mascot-arm.right {
+            right: 4px;
+            transform-origin: left center;
+            animation: waveRight 0.5s ease infinite alternate;
+        }
+
+        @keyframes waveLeft {
+            from { transform: rotate(-40deg); }
+            to   { transform: rotate(20deg); }
+        }
+        @keyframes waveRight {
+            from { transform: rotate(40deg); }
+            to   { transform: rotate(-20deg); }
+        }
+
+        .star {
+            position: absolute;
+            font-size: 1.4rem;
+            animation: starOrbit 1.8s linear infinite;
+            transform-origin: 60px 60px;
+        }
+        .star:nth-child(1) { animation-delay: 0s; }
+        .star:nth-child(2) { animation-delay: -0.6s; }
+        .star:nth-child(3) { animation-delay: -1.2s; }
+
+        @keyframes starOrbit {
+            from { transform: rotate(0deg) translateX(54px) rotate(0deg); }
+            to   { transform: rotate(360deg) translateX(54px) rotate(-360deg); }
+        }
+
+        .celeb-title {
+            font-size: 2.4rem;
+            font-weight: bold;
+            color: #FFD700;
+            text-shadow: 0 0 20px rgba(255,215,0,0.8);
+            animation: pulseText 0.6s ease infinite alternate;
+            margin-bottom: 6px;
+        }
+
+        @keyframes pulseText {
+            from { transform: scale(1); }
+            to   { transform: scale(1.06); }
+        }
+
+        .celeb-subtitle {
+            color: #aaa;
+            font-size: 1rem;
+            margin-bottom: 18px;
+        }
+
+        .celeb-word {
+            font-size: 3.2rem;
+            font-weight: bold;
+            letter-spacing: 12px;
+            background: linear-gradient(90deg, #FFD700, #FF6B6B, #00D4FF, #51CF66);
+            background-size: 300%;
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            animation: rainbow 1.5s linear infinite;
+            margin-bottom: 24px;
+        }
+        
+
+        @keyframes rainbow {
+            0%   { background-position: 0%; }
+            100% { background-position: 300%; }
+        }
+
+        .celeb-close {
+            padding: 12px 36px;
+            background: linear-gradient(135deg, #FFD700, #FFA94D);
+            color: #1a1a2e;
+            border: none;
+            border-radius: 50px;
+            font-family: 'Comic Sans MS', cursive;
+            font-size: 1.1rem;
+            font-weight: bold;
+            cursor: pointer;
+            box-shadow: 0 4px 20px rgba(255,215,0,0.5);
+            transition: transform 0.2s, box-shadow 0.2s;
+        }
+
+        .celeb-close:hover {
+            transform: scale(1.08);
+            box-shadow: 0 6px 28px rgba(255,215,0,0.7);
+        }
+
+        .celeb-confetti {
+            position: fixed;
+            inset: 0;
+            pointer-events: none;
+            z-index: 1999;
+        }
+
+        .celeb-piece {
+            position: absolute;
+            border-radius: 3px;
+            animation: celebFall linear forwards;
+        }
+
+        @keyframes celebFall {
+            0%   { transform: translateY(-30px) rotate(0deg) scale(1);   opacity: 1; }
+            80%  { opacity: 1; }
+            100% { transform: translateY(105vh) rotate(900deg) scale(0.4); opacity: 0; }
+        }
+
+        .ring-flash {
+            position: fixed;
+            inset: 0;
+            background: radial-gradient(circle, rgba(255,215,0,0.25) 0%, transparent 70%);
+            pointer-events: none;
+            z-index: 1998;
+            animation: ringOut 0.6s ease forwards;
+        }
+
+        @keyframes ringOut {
+            0%   { opacity: 1; transform: scale(0.2); }
+            100% { opacity: 0; transform: scale(2.5); }
+        }
+    </style>
+</head>
+<body>
+    <h1>🤟 ISL Sign Recognition</h1>
+
+    <div class="container">
+        <div class="webcam-box">
+            <img src="/video_feed" alt="Webcam Feed">
+        </div>
+
+        <div class="right-panel">
+            <div class="result-box">
+                <h2>Detected Sign</h2>
+                <div class="letter-display" id="letter">?</div>
+                <div class="confidence-bar">
+                    <div class="confidence-fill" id="conf-fill"></div>
+                </div>
+                <div class="confidence-text" id="conf-text">Confidence: --</div>
+                <div class="status" id="status">Show your hand to the camera</div>
+            </div>
+
+            <div class="word-box">
+                <h2>📝 Word Builder</h2>
+                <div class="word-display" id="word-display">_</div>
+                <div class="word-buttons">
+                    <button class="btn btn-green" onclick="addLetter()">➕ Add</button>
+                    <button class="btn btn-red"   onclick="deleteLetter()">⬅ Del</button>
+                    <button class="btn btn-blue"  onclick="clearWord()">🗑 Clear</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="confetti-container" id="confetti"></div>
+
+    <!-- CELEBRATION OVERLAY -->
+    <div id="celebration-overlay">
+        <div class="celeb-confetti" id="celeb-confetti"></div>
+        <div class="celebration-card">
+            <div class="mascot">
+                <span class="star">⭐</span>
+                <span class="star">✨</span>
+                <span class="star">🌟</span>
+                <div class="mascot-head">
+                    <div class="mascot-eye left"></div>
+                    <div class="mascot-eye right"></div>
+                    <div class="mascot-mouth"></div>
+                </div>
+                <div class="mascot-body">
+                    <div class="mascot-arm left"></div>
+                    <div class="mascot-arm right"></div>
+                </div>
+            </div>
+            <div class="celeb-title" id="celeb-title">🎉 AMAZING! 🎉</div>
+            <div class="celeb-subtitle">You signed the word</div>
+            <div class="celeb-word" id="celeb-word">HELLO</div>
+            <button class="celeb-close" onclick="closeCelebration()">Keep Going! 🚀</button>
+        </div>
+    </div>
+
+    <script>
+        let lastLetter = '';
+        let currentLetter = '';
+        let word = [];
+        const colors = ['#FFD700','#FF6B6B','#51CF66','#00D4FF','#FF8CC8','#FFA94D'];
+
+        const cheerPhrases = [
+            '🎉 AMAZING! 🎉',
+            '🔥 ON FIRE! 🔥',
+            '⭐ SUPERSTAR! ⭐',
+            '💥 NAILED IT! 💥',
+            '🚀 INCREDIBLE! 🚀',
+            '👏 BRILLIANT! 👏',
+        ];
+
+        function speak(text) {
+            const utter = new SpeechSynthesisUtterance(text);
+            utter.rate = 0.9;
+            utter.pitch = 1.2;
+            window.speechSynthesis.speak(utter);
+        }
+
+        function playCheerSound() {
+            const ctx = new (window.AudioContext || window.webkitAudioContext)();
+            const notes = [523, 659, 784, 1047, 1319];
+            notes.forEach((freq, i) => {
+                const osc  = ctx.createOscillator();
+                const gain = ctx.createGain();
+                osc.connect(gain);
+                gain.connect(ctx.destination);
+                osc.type = 'sine';
+                osc.frequency.setValueAtTime(freq, ctx.currentTime + i * 0.12);
+                gain.gain.setValueAtTime(0, ctx.currentTime + i * 0.12);
+                gain.gain.linearRampToValueAtTime(0.35, ctx.currentTime + i * 0.12 + 0.05);
+                gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + i * 0.12 + 0.35);
+                osc.start(ctx.currentTime + i * 0.12);
+                osc.stop(ctx.currentTime  + i * 0.12 + 0.35);
+            });
+            for (let t = 0; t < 6; t++) {
+                const osc  = ctx.createOscillator();
+                const gain = ctx.createGain();
+                osc.connect(gain);
+                gain.connect(ctx.destination);
+                osc.type = 'triangle';
+                osc.frequency.value = 1800 + Math.random() * 800;
+                const st = ctx.currentTime + 0.6 + t * 0.07;
+                gain.gain.setValueAtTime(0.18, st);
+                gain.gain.exponentialRampToValueAtTime(0.001, st + 0.18);
+                osc.start(st);
+                osc.stop(st + 0.18);
+            }
+        }
+
+        function launchConfetti() {
+            const container = document.getElementById('confetti');
+            container.innerHTML = '';
+            for (let i = 0; i < 60; i++) {
+                const piece = document.createElement('div');
+                piece.classList.add('confetti-piece');
+                piece.style.left = Math.random() * 100 + 'vw';
+                piece.style.background = colors[Math.floor(Math.random() * colors.length)];
+                piece.style.animationDelay = Math.random() * 0.5 + 's';
+                piece.style.animationDuration = (1 + Math.random()) + 's';
+                container.appendChild(piece);
+            }
+            setTimeout(() => container.innerHTML = '', 2500);
+        }
+
+        function launchCelebConfetti() {
+            const container = document.getElementById('celeb-confetti');
+            container.innerHTML = '';
+            for (let i = 0; i < 140; i++) {
+                const piece = document.createElement('div');
+                piece.classList.add('celeb-piece');
+                const size = 8 + Math.random() * 14;
+                piece.style.cssText = `
+                    left: ${Math.random() * 100}vw;
+                    top: -20px;
+                    width: ${size}px;
+                    height: ${size}px;
+                    background: ${colors[Math.floor(Math.random() * colors.length)]};
+                    animation-duration: ${1.8 + Math.random() * 1.4}s;
+                    animation-delay: ${Math.random() * 0.5}s;
+                `;
+                container.appendChild(piece);
+            }
+            setTimeout(() => container.innerHTML = '', 4000);
+        }
+
+        function ringFlash() {
+            const ring = document.createElement('div');
+            ring.className = 'ring-flash';
+            document.body.appendChild(ring);
+            setTimeout(() => ring.remove(), 700);
+        }
+
+        function showCelebration(builtWord) {
+            const overlay = document.getElementById('celebration-overlay');
+            document.getElementById('celeb-word').textContent  = builtWord;
+            document.getElementById('celeb-title').textContent =
+                cheerPhrases[Math.floor(Math.random() * cheerPhrases.length)];
+            overlay.classList.add('active');
+            launchCelebConfetti();
+            ringFlash();
+            playCheerSound();
+            speak('Wow! Amazing! You spelled ' + builtWord + '! Great job!');
+        }
+
+        function closeCelebration() {
+            document.getElementById('celebration-overlay').classList.remove('active');
+            document.getElementById('celeb-confetti').innerHTML = '';
+        }
+
+        function addLetter() {
+            if (!currentLetter || currentLetter === '?') return;
+            word.push(currentLetter);
+            updateWordDisplay();
+            speak(currentLetter);
+            if (word.length >= 3) launchConfetti();
+            if (word.length >= 4) showCelebration(word.join(''));
+        }
+
+        function deleteLetter() {
+            word.pop();
+            updateWordDisplay();
+        }
+
+        function clearWord() {
+            word = [];
+            updateWordDisplay();
+        }
+
+        function updateWordDisplay() {
+            const display = document.getElementById('word-display');
+            display.textContent = word.length > 0 ? word.join('') : '_';
+        }
+
+        function fetchPrediction() {
+            fetch('/prediction')
+                .then(res => res.json())
+                .then(data => {
+                    const letterEl = document.getElementById('letter');
+                    const confFill = document.getElementById('conf-fill');
+                    const confText = document.getElementById('conf-text');
+                    const status   = document.getElementById('status');
+
+                    if (data.letter && data.letter !== '') {
+                        currentLetter = data.letter;
+                        if (data.letter !== lastLetter) {
+                            letterEl.classList.remove('bounce');
+                            void letterEl.offsetWidth;
+                            letterEl.classList.add('bounce');
+                            letterEl.style.color = colors[Math.floor(Math.random() * colors.length)];
+                            speak(data.letter);
+                            lastLetter = data.letter;
+                        }
+                        letterEl.textContent     = data.letter;
+                        confFill.style.width     = (data.confidence * 100) + '%';
+                        confText.textContent     = 'Confidence: ' + (data.confidence * 100).toFixed(0) + '%';
+                        status.textContent       = '✅ Sign detected!';
+                    } else {
+                        currentLetter = '';
+                        letterEl.textContent = '?';
+                        letterEl.style.color = '#FFD700';
+                        confFill.style.width = '0%';
+                        confText.textContent = 'Confidence: --';
+                        status.textContent   = 'Show your hand to the camera';
+                        lastLetter = '';
+                    }
+                });
+        }
+
+        setInterval(fetchPrediction, 300);
+    </script>
+</body>
+</html>
